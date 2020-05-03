@@ -1,5 +1,4 @@
-
-(in-package #:common-lisp-user)
+(in-package #:common-lisp)
 
 (defpackage #:city-hash
   (:documentation "An implementation of the CityHash family of hash functions.")

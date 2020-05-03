@@ -21,7 +21,7 @@
 ;;;; CityHash unit tests
 ;;;; Translated into Common Lisp by Robert Brown (robert.brown@gmail.com).
 
-(in-package #:common-lisp-user)
+(in-package #:common-lisp)
 
 (defpackage #:city-hash-test
   (:documentation "Test code in the CITY-HASH package.")
