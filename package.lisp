@@ -4,11 +4,11 @@
   (:documentation "An implementation of the CityHash family of hash functions.")
   (:use #:common-lisp #:com.google.base)
   (:import-from #:nibbles
-                nibbles:ub32ref/le
-                nibbles:ub64ref/le)
+                #:ub32ref/le
+                #:ub64ref/le)
   (:import-from #:swap-bytes
-                swap-bytes:swap-bytes-32
-                swap-bytes:swap-bytes-64)
+                #:swap-bytes-32
+                #:swap-bytes-64)
   (:export #:city-hash-32
            #:city-hash-64
            #:city-hash-64-with-seed
