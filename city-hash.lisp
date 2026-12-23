@@ -23,10 +23,7 @@
 
 (in-package #:city-hash)
 
-(defmacro mod-2^32 (x) `(logand ,x #xffffffff))
-
-(defmacro u32+ (x y) `(mod-2^32 (+ ,x ,y)))
-(defmacro u32* (x y) `(mod-2^32 (* ,x ,y)))
+(defmacro mod-2^32 (x) `(ldb (byte 32 0) ,x))
 
 (define-modify-macro incf32 (x) u32+ "Increment, modulo 2^32, PLACE by X.")
 (define-modify-macro mulf32 (x) u32* "Multiply, modulo 2^32, PLACE by X.")
@@ -35,15 +32,28 @@
 (define-modify-macro rotatef-right-32 (x) rotate-right-32
   "Rotate 32-bit PLACE right by X bit positions.")
 
+(declaim (inline u32+))
+
+(defun u32+ (x y)
+  (declare (type uint32 x y))
+  (mod-2^32 (+ x y)))
+
+(declaim (inline u32*))
+
+(defun u32* (x y)
+  (declare (type uint32 x y))
+  (mod-2^32 (* x y)))
+
 (declaim (inline rotate-right-32))
 
-(defun rotate-right-32 (x shift)
+(defun rotate-right-32 (x count)
+  "Rotates the unsigned 32-bit integer right X by COUNT bit positions."
   (declare (type uint32 x)
-           (type (integer 11 19) shift))
+           (type (integer 11 19) count))
   #+sbcl
-  (sb-rotate-byte:rotate-byte (- shift) (byte 32 0) x)
+  (sb-rotate-byte:rotate-byte (- count) (byte 32 0) x)
   #-sbcl
-  (logior (ash x (- shift)) (mod-2^32 (ash x (- 32 shift)))))
+  (logior (ash x (- count)) (mod-2^32 (ash x (- 32 count)))))
 
 ;; Magic numbers for 32-bit hashing.  Copied from Murmur3.
 (defconst +c1+ #xcc9e2d51)
@@ -84,7 +94,7 @@
       (let ((v (aref octets (+ index offset))))
         (setf v (if (logbitp 7 v) (- v 256) v))
         (mulf32 b +c1+)
-        (incf32 b v)
+        (incf32 b (mod-2^32 v))
         (logxorf c b)))
     (fmix (mur b (mur length c)))))
 
@@ -207,26 +217,36 @@ START defaults to zero, while END defaults to the length of OCTETS."
 (defconst +k1+ #xb492b66fbe98f273)
 (defconst +k2+ #x9ae16a3b2f90404f)
 
-(defconst +empty-octet-vector+ (make-octet-vector 0))
-
-(defmacro mod-2^64 (x) `(logand ,x #xffffffffffffffff))
-
-(defmacro u64+ (x y) `(mod-2^64 (+ ,x ,y)))
-(defmacro u64- (x y) `(mod-2^64 (- ,x ,y)))
-(defmacro u64* (x y) `(mod-2^64 (* ,x ,y)))
+(defmacro mod-2^64 (x) `(ldb (byte 64 0) ,x))
 
 (define-modify-macro incf64 (x) u64+ "Increment, modulo 2^64, PLACE by X.")
 (define-modify-macro mulf64 (x) u64* "Multiply, modulo 2^64, PLACE by X.")
 
+(declaim (inline u64+))
+
+(defun u64+ (x y)
+  (mod-2^64 (+ x y)))
+
+(declaim (inline u64-))
+
+(defun u64- (x y)
+  (mod-2^64 (- x y)))
+
+(declaim (inline u64*))
+
+(defun u64* (x y)
+  (mod-2^64 (* x y)))
+
 (declaim (inline rotate-right-64))
 
-(defun rotate-right-64 (x shift)
+(defun rotate-right-64 (x count)
+  "Rotates the unsigned 64-bit integer right X by COUNT bit positions."
   (declare (type uint64 x)
-           (type (integer 7 53) shift))
+           (type (integer 7 53) count))
   #+sbcl
-  (sb-rotate-byte:rotate-byte (- shift) (byte 64 0) x)
+  (sb-rotate-byte:rotate-byte (- count) (byte 64 0) x)
   #-sbcl
-  (logior (ash x (- shift)) (mod-2^64 (ash x (- 64 shift)))))
+  (logior (ash x (- count)) (mod-2^64 (ash x (- 64 count)))))
 
 (declaim (inline shift-mix))
 
@@ -280,7 +300,9 @@ START defaults to zero, while END defaults to the length of OCTETS."
                       (u64+ (u64+ a (rotate-right-64 (u64+ b +k2+) 18)) c)
                       mul)))
 
-(declaim (inline weak-hash64-length-32-with-seeds))
+(declaim (ftype (function (octet-vector vector-index uint64 uint64) (values uint64 uint64 &optional))
+                weak-hash64-length-32-with-seeds)
+         (inline weak-hash64-length-32-with-seeds))
 
 (defun weak-hash64-length-32-with-seeds (octets index a b)
   (declare (type octet-vector octets)
@@ -347,6 +369,7 @@ START defaults to zero, while END defaults to the length of OCTETS."
                  (z (hash64-length-16 (u64+ (ub64ref/le octets (- end 48)) length)
                                       (ub64ref/le octets (- end 24))
                                       +k+)))
+             (declare (type uint64 x))
              (multiple-value-bind (vf vs)
                  (weak-hash64-length-32-with-seeds octets (- end 64) length z)
                (multiple-value-bind (wf ws)
